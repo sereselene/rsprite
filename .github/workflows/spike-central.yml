@@ -1,0 +1,25 @@
+name: Spike, central CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  called-workflow:
+    name: Call the central spike workflow
+    permissions:
+      contents: read
+    uses: sereselene/ci/.github/workflows/spike.yml@spike/job-context
+
+  direct-action:
+    name: Use the central spike action directly
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+
+    steps:
+      - name: Run the central spike action
+        uses: sereselene/ci/actions/spike-action@spike/job-context
