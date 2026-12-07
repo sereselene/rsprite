@@ -8,6 +8,7 @@ updates:
       - dependency-type: development
     ignore:
       - dependency-name: "@johnnymorganz/stylua-bin"
+      - dependency-name: "@sereselene/ci"
     groups:
       development-dependencies:
         dependency-type: development
@@ -17,12 +18,13 @@ updates:
       prefix: "build(tooling):"
       prefix-development: "build(tooling):"
   - package-ecosystem: github-actions
-    directories:
-      - /
-      - /.github/actions/comment-checks-summary
+    directory: /
     schedule:
       interval: weekly
     groups:
+      sereselene-ci:
+        patterns:
+          - sereselene/ci*
       github-actions:
         patterns:
           - "*"

@@ -4,8 +4,8 @@ source_dir: scripts/hooks/
 
 commit-msg:
   commands:
-    gitlint:
-      run: gitlint --msg-filename {1}
+    commit-message:
+      run: node node_modules/@sereselene/ci/scripts/check-commit-message.mjs --rules .github/commit-message-rules.json {1}
 
 pre-commit:
   commands:

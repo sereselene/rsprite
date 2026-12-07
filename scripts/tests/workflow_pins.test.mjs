@@ -23,6 +23,9 @@ const workflowFiles = () => {
     return [...workflows, ...actions];
 };
 
+const CENTRAL_REFERENCE = /^sereselene\/ci\/[^@]+@(?<sha>[0-9a-f]{40})$/;
+const CENTRAL_PACKAGE = "@sereselene/ci";
+
 const remoteUses = (relativePath) =>
     readFileSync(join(repositoryRoot, relativePath), "utf8")
         .split(/\r?\n/)
@@ -30,11 +33,24 @@ const remoteUses = (relativePath) =>
         .filter(({ match }) => match !== null && !LOCAL_ACTION.test(match[1]))
         .map(({ line, match }) => ({ line, action: match[1] }));
 
+const centralCalls = () =>
+    workflowFiles().flatMap((path) =>
+        remoteUses(path)
+            .filter(({ action }) => action.startsWith("sereselene/ci/"))
+            .map(({ line, action }) => ({ where: `${path.split("\\").join("/")}:${line}`, action })),
+    );
+
+const lockedCentralCommit = () => {
+    const lock = JSON.parse(readFileSync(join(repositoryRoot, "package-lock.json"), "utf8"));
+    const resolved = lock.packages?.[`node_modules/${CENTRAL_PACKAGE}`]?.resolved ?? "";
+    return /#(?<sha>[0-9a-f]{40})$/.exec(resolved)?.groups.sha ?? null;
+};
+
 describe("workflow pins", () => {
-    test("finds the workflows and the composite action", () => {
+    test("finds release.yml and at least one sereselene/ci call", () => {
         const files = workflowFiles().map((path) => path.split("\\").join("/"));
         assert.ok(files.includes(".github/workflows/release.yml"), files.join(", "));
-        assert.ok(files.includes(".github/actions/comment-checks-summary/action.yml"), files.join(", "));
+        assert.ok(centralCalls().length > 0, "no workflow calls sereselene/ci");
     });
 
     test("pins every action to a full commit SHA", () => {
@@ -44,5 +60,14 @@ describe("workflow pins", () => {
                 .map(({ line, action }) => `${path.split("\\").join("/")}:${line} ${action}`),
         );
         assert.deepEqual(unpinned, []);
+    });
+
+    test("every sereselene/ci call uses one SHA, the commit package-lock.json resolved for @sereselene/ci", () => {
+        const locked = lockedCentralCommit();
+        assert.ok(locked !== null, `package-lock.json does not resolve ${CENTRAL_PACKAGE} to a full commit SHA`);
+        const problems = centralCalls()
+            .filter(({ action }) => CENTRAL_REFERENCE.exec(action)?.groups.sha !== locked)
+            .map(({ where, action }) => `${where} ${action} is not pinned to ${locked}, the commit package-lock.json resolved`);
+        assert.deepEqual(problems, []);
     });
 });
