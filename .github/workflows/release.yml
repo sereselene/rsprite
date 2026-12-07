@@ -9,107 +9,39 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  check:
-    name: Check the release tag and build the release files
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+  tests:
+    name: Tests
     permissions:
       contents: read
+    uses: sereselene/ci/.github/workflows/tests.yml@9acaa0a470684c969ed92b592064801932b03502
 
-    steps:
-      - name: Check out the tag with every existing tag
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      - name: Install dependencies
-        run: npm ci --ignore-scripts
-
-      - name: Check the tag against the versions and the changelog
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: npm run validate-tag -- "$RELEASE_TAG"
-
-      - name: Run the tests
-        run: npm test
-
-      - name: Check the generated catalogue files
-        run: npm run catalogue -- --check
-
-      - name: Build the release zips
-        run: npm run package
-
-      - name: Test each zip independently
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          version="${RELEASE_TAG#v}"
-          for archive in "release/rsprite-${version}.zip" "release/rsprite-finder-${version}.zip"; do
-            result="$(python3 -m zipfile -t "$archive")"
-            echo "$archive: $result"
-            if [ "$result" != "Done testing" ]; then
-              exit 1
-            fi
-          done
-
-      - name: Write the release notes
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: node scripts/release-notes.mjs "$RELEASE_TAG" > release/notes.md
-
-      - name: Keep the zips and notes for the release job
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: release-files
-          path: |
-            release/*.zip
-            release/notes.md
-          if-no-files-found: error
-          retention-days: 7
+  catalogue:
+    name: Catalogue is up to date
+    permissions:
+      contents: read
+    uses: sereselene/ci/.github/workflows/generated-check.yml@9acaa0a470684c969ed92b592064801932b03502
+    with:
+      command: npm run catalogue -- --check
 
   release:
-    name: Create the draft release
-    needs: check
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    name: Release
+    needs:
+      - tests
+      - catalogue
     permissions:
       contents: write
-
-    steps:
-      - name: Download the zips and notes
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          name: release-files
-          path: release
-
-      - name: Create the draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          version="${RELEASE_TAG#v}"
-          extra_options=()
-          case "$version" in
-            0.*) extra_options+=(--prerelease) ;;
-          esac
-          gh release create "$RELEASE_TAG" \
-            "release/rsprite-${version}.zip" \
-            "release/rsprite-finder-${version}.zip" \
-            --draft \
-            --verify-tag \
-            --title "$RELEASE_TAG" \
-            --notes-file release/notes.md \
-            "${extra_options[@]}"
+    uses: sereselene/ci/.github/workflows/release.yml@9acaa0a470684c969ed92b592064801932b03502
+    with:
+      full-history: true
+      validate-command: npm run validate-tag -- "$RELEASE_TAG"
+      build-command: npm run package
+      assets: |
+        release/rsprite-${RELEASE_VERSION}.zip
+        release/rsprite-finder-${RELEASE_VERSION}.zip
+      test-zips: true
+      notes-command: node scripts/release-notes.mjs "$RELEASE_TAG"
+      draft: true
+      prerelease-when: 0.*

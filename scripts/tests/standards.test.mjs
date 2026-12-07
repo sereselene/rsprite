@@ -292,7 +292,7 @@ describe("standards across every tracked file", () => {
         const paths = files.map((file) => file.path);
         assert.ok(paths.includes("scripts/package.mjs"), "scripts are scanned");
         assert.ok(paths.includes(".github/workflows/release.yml"), "workflows are scanned");
-        assert.ok(paths.includes(".gitlint-rules/type_scope_format.py"), "the gitlint rule is scanned");
+        assert.ok(paths.includes("lefthook.yml"), "the hook config is scanned");
         assert.ok(!paths.some((path) => path.endsWith(".png")), "images are left out");
     });
 
@@ -322,8 +322,8 @@ describe("standards across every tracked file", () => {
         for (const expected of [
             "scripts/package.mjs",
             ".github/workflows/ci.yml",
-            ".github/actions/comment-checks-summary/action.yml",
-            ".gitlint-rules/type_scope_format.py",
+            ".github/workflows/pr_title.yml",
+            "lefthook.yml",
             ".gitignore",
             ".editorconfig",
             "stylua.toml",

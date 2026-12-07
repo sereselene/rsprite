@@ -15,110 +15,15 @@ concurrency:
   group: pull-request-checks-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
-
-env:
-  GITLINT_VERSION: "0.19.1"
+permissions: {}
 
 jobs:
-  validate:
+  title:
     name: Validate PR title format
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      type: ${{ steps.parse-type.outputs.type }}
-
-    steps:
-      - name: Check out the gitlint rules from the base branch
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          persist-credentials: false
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
-        with:
-          python-version: "3.12"
-
-      - name: Install gitlint
-        run: pip install "gitlint==${GITLINT_VERSION}"
-
-      - name: Write PR title to a synthetic commit message file
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-        run: printf '%s\n' "$PR_TITLE" > /tmp/pr-title.txt
-
-      - name: Run gitlint against the PR title
-        id: gitlint
-        run: |
-          if gitlint --msg-filename /tmp/pr-title.txt > /tmp/gitlint-output.txt 2>&1; then
-            echo "passed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "passed=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Report a clear failure message
-        if: steps.gitlint.outputs.passed == 'false'
-        run: |
-          {
-            echo "### PR title check failed"
-            echo ""
-            echo "The PR title does not match the required format."
-            echo ""
-            echo "Expected: \`type(scope): description\`, optionally ending with \`#issue\`"
-            printf 'Example: \x60feat(core): add a tag filter to Find\x60\n'
-            echo ""
-            echo "Allowed types and scopes are defined in \`.gitlint-rules/type_scope_format.py\`."
-            echo ""
-            echo "Full gitlint output:"
-            echo ""
-            echo '```'
-            cat /tmp/gitlint-output.txt
-            echo '```'
-          } | tee -a "$GITHUB_STEP_SUMMARY"
-          exit 1
-
-      - name: Parse the commit type from the title
-        id: parse-type
-        if: steps.gitlint.outputs.passed == 'true'
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          type=$(printf '%s\n' "$PR_TITLE" | sed -E 's/^([a-z]+)\(.*/\1/')
-          echo "type=$type" >> "$GITHUB_OUTPUT"
-
-  label:
-    name: Apply a type label
-    needs: validate
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
     permissions:
+      contents: read
       pull-requests: write
-
-    steps:
-      - name: Apply the matching type label to the pull request
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
-        env:
-          COMMIT_TYPE: ${{ needs.validate.outputs.type }}
-        with:
-          script: |
-            const type = process.env.COMMIT_TYPE;
-            const label = `type: ${type}`;
-
-            try {
-              await github.rest.issues.addLabels({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.issue.number,
-                labels: [label],
-              });
-            } catch (error) {
-              core.warning(
-                `Could not apply label "${label}": ${error.message}. ` +
-                "Create this label in the repository first if it does not exist yet."
-              );
-            }
+    uses: sereselene/ci/.github/workflows/pr-title.yml@9acaa0a470684c969ed92b592064801932b03502
 
   pull-request-details:
     name: Pull request details
