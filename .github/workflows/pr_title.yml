@@ -23,7 +23,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: sereselene/ci/.github/workflows/pr-title.yml@e64ebe5e78098c9f164c31302eeb57d3fefd59c1
+    uses: sereselene/ci/.github/workflows/pr-title.yml@46e71fe0f35603dd72a1f96028db5bc8200c774a
 
   pull-request-details:
     name: Pull request details
